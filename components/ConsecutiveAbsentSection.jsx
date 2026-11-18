@@ -67,16 +67,36 @@ export default function ConsecutiveAbsentSection() {
     setLoading(true);
 
     const { data: students, error: sErr } = await supabase
-      .from("students")
-      .select(
-        "id, student_id, student_name, class, batch, whatsapp, status, is_locked, locked_at"
-      )
-      .eq("status", "approved");
+
+
+
+        .from("students")
+    .select(
+      "id, student_id, student_name, class, batch, whatsapp, status, is_locked, locked_at, login_enabled, device_locked"
+
+    )
+    .eq("status", "approved")
+    .eq("enrollment_status", "active");
+
+
+
+
 
     if (sErr) console.error("students error:", sErr);
 
-    const active = (students || []).filter((s) => !s.is_locked);
+
+    // Alert এ Disabled / Locked student দেখাব না
+    const active = (students || []).filter(
+      (s) =>
+        !s.is_locked &&
+        s.login_enabled !== false &&
+        s.device_locked !== true
+    );
+    // "লক করা প্রোফাইল" অংশ আগের মতোই থাকবে (আনলক করার জন্য)
     const locked = (students || []).filter((s) => s.is_locked);
+
+
+
 
     const since = new Date();
     since.setDate(since.getDate() - 60);

@@ -66,8 +66,11 @@ export default function ClassAttendancePage() {
     async function loadStudents() {
       setLoading(true);
 
-      const { data, error } = await supabase
+            const { data: allStudents, error } = await supabase
         .from("students")
+
+
+
         .select(
           `
 id,
@@ -79,16 +82,45 @@ batch,
 school,
 college,
 guardian_name,
-status
+status,
+login_enabled,
+is_locked,
+device_locked
 `
         )
-        .eq("class", className);
+
+
+
+
+              .eq("class", className)
+        .eq("status", "approved")
+        .eq("enrollment_status", "active");
+
+
+
 
       if (error) {
         console.log(error);
         setLoading(false);
         return;
       }
+
+
+
+      // Disabled / Locked student দের এই page এ দেখাব না
+      const data = (allStudents || []).filter(
+        (s: any) =>
+          s.login_enabled !== false &&
+          s.is_locked !== true &&
+          s.device_locked !== true
+      );
+
+
+
+
+
+
+
 
       const today = new Date().toLocaleDateString("en-CA", {
         timeZone: "Asia/Dhaka",

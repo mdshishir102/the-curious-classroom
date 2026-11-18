@@ -14,6 +14,9 @@ type Payment = {
 type Student = {
   id: string;
   class: string | null;
+  login_enabled: boolean | null;
+  is_locked: boolean | null;
+  device_locked: boolean | null;
 };
 
 type ClassStat = {
@@ -310,9 +313,17 @@ export default function PaymentDashboard() {
             .eq("status", "paid"),
 
           supabase
-            .from("students")
-            .select("id, class")
-            .eq("status", "approved"),
+
+
+                     .from("students")
+
+
+                        .select("id, class, login_enabled, is_locked, device_locked")
+            .eq("status", "approved")
+            .eq("enrollment_status", "active"),
+
+
+
         ]);
 
         if (!active) return;
@@ -326,7 +337,14 @@ export default function PaymentDashboard() {
         }
 
         const payments = (paymentResponse.data ?? []) as Payment[];
-        const students = (studentResponse.data ?? []) as Student[];
+        // Disabled / Locked student দের হিসাবে ধরব না
+        const students = ((studentResponse.data ?? []) as Student[]).filter(
+          (s) =>
+            s.login_enabled !== false &&
+            s.is_locked !== true &&
+            s.device_locked !== true
+        );
+
 
         const total = payments.reduce(
           (sum, payment) => sum + safeAmount(payment.amount),

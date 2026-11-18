@@ -59,11 +59,21 @@ export default function ClassPaymentPage() {
     setLoading(true);
 
     const { data: studentData, error: studentError } = await supabase
-      .from("students")
+   
+   
+   
+   
+          .from("students")
       .select("*")
       .eq("class", className)
       .eq("status", "approved")
+      .eq("enrollment_status", "active")
       .order("student_name", { ascending: true });
+
+
+
+
+
 
     if (studentError) {
       alert(studentError.message);
@@ -71,8 +81,17 @@ export default function ClassPaymentPage() {
       return;
     }
 
-    const list = studentData || [];
+     // Disabled / Locked student দের এই page এ দেখাব না
+    const list = (studentData || []).filter(
+      (s) =>
+        s.login_enabled !== false &&
+        s.is_locked !== true &&
+        s.device_locked !== true
+    );
     setStudents(list);
+
+
+
 
     if (list.length > 0) {
       const ids = list.map((s) => s.id);

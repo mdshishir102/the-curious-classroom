@@ -133,12 +133,21 @@ const {data,error}=await supabase
 
 .eq("class",className)
 
-.eq("status","approved");
+.eq("status","approved")
+.eq("enrollment_status","active");
 
 
 if(!error){
 
-setStudents(data || []);
+// Disabled / Locked student দের result তালিকায় ধরব না
+const activeStudents = (data || []).filter(
+(s:any)=>
+s.login_enabled !== false &&
+s.is_locked !== true &&
+s.device_locked !== true
+);
+
+setStudents(activeStudents);
 
 }
 

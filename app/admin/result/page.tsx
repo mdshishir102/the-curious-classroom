@@ -41,17 +41,30 @@ export default function AdminResultPage(){
 
       const {data,error}=await supabase
 
-      .from("students")
+
+
+
+
+       .from("students")
 
       .select("*")
 
-      .eq("status","approved");
+      .eq("status","approved")
+      .eq("enrollment_status","active");
 
 
 
-      if(!error){
+        if(!error){
 
-        setStudents(data || []);
+        // Disabled / Locked student দের dropdown এ দেখাব না
+        const activeStudents = (data || []).filter(
+          (s:any) =>
+            s.login_enabled !== false &&
+            s.is_locked !== true &&
+            s.device_locked !== true
+        );
+
+        setStudents(activeStudents);
 
       }
 

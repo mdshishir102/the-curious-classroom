@@ -24,7 +24,13 @@ import {
   ShieldAlert,
   AlertTriangle,
   UserCheck,
+
+  Search,
+  ChevronDown,
 } from "lucide-react";
+
+
+
 
 export default function AdmissionPage() {
   const [students, setStudents] = useState<any[]>([]);
@@ -32,6 +38,13 @@ export default function AdmissionPage() {
   const [loading, setLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
   const statusUpdatingRef = useRef(false);
+
+  // --- NEW: search + class filter ---
+  const [search, setSearch] = useState("");
+  const [classFilter, setClassFilter] = useState("all");
+
+
+
 
   const [actionDialog, setActionDialog] = useState<{
     type: "recover" | "delete";
@@ -545,15 +558,79 @@ The Curious Classroom`;
     ).toUpperCase();
   }
 
+
+
+  // "Class 11" -> 11 (used only for sorting)
+  function classNumber(className: string) {
+    const n = parseInt(String(className || "").replace(/\D/g, ""), 10);
+    return Number.isNaN(n) ? 999 : n;
+  }
+
+
+
+
+
   // ======================
   // FILTER STUDENTS
   // ======================
-  const filteredStudents = students.filter((student) => {
-    if (activeTab === "pending") return student.status === "pending";
-    if (activeTab === "approved") return student.status === "approved";
-    if (activeTab === "rejected") return student.status === "rejected";
-    return true;
+  // 1) status tab
+  const statusStudents = students.filter((s) => s.status === activeTab);
+
+  // 2) search
+  const q = search.trim().toLowerCase();
+  const searchedStudents = statusStudents.filter((s) => {
+    if (!q) return true;
+    return [
+      s.student_name,
+      s.student_id,
+      s.whatsapp,
+      s.school,
+      s.guardian_name,
+    ].some((v) => String(v || "").toLowerCase().includes(q));
   });
+
+  // 3) class options (auto-generated, sorted by number)
+  const classOptions = Array.from(
+    new Set(statusStudents.map((s) => s.class || "Other"))
+  ).sort((a, b) => classNumber(a) - classNumber(b));
+
+  // if chosen class doesn't exist in this tab, fall back to "all"
+  const effectiveClassFilter =
+    classFilter === "all" || classOptions.includes(classFilter)
+      ? classFilter
+      : "all";
+
+  const classCounts: Record<string, number> = {};
+  searchedStudents.forEach((s) => {
+    const c = s.class || "Other";
+    classCounts[c] = (classCounts[c] || 0) + 1;
+  });
+
+  // 4) final list (sorted by name)
+  const filteredStudents = searchedStudents
+    .filter(
+      (s) =>
+        effectiveClassFilter === "all" ||
+        (s.class || "Other") === effectiveClassFilter
+    )
+    .sort((a, b) =>
+      String(a.student_name || "").localeCompare(String(b.student_name || ""))
+    );
+
+  // 5) grouped by class (used when "All" is selected)
+  const groupedStudents = classOptions
+    .map((c) => ({
+      className: c,
+      list: filteredStudents.filter((s) => (s.class || "Other") === c),
+    }))
+    .filter((g) => g.list.length > 0);
+
+
+
+
+
+
+
 
   const pendingCount = students.filter((s) => s.status === "pending").length;
   const approvedCount = students.filter(
@@ -586,6 +663,226 @@ The Curious Classroom`;
       activeStyle: "border-red-400/30 bg-red-500/15 text-red-300",
     },
   ];
+
+
+
+
+  // ======================
+  // COMPACT STUDENT CARD
+  // ======================
+  function renderCard(student: any) {
+    const hasValidPhoto = student.student_photo && !brokenImages[student.id];
+
+    return (
+      <div
+        key={student.id}
+        className="card-lift rounded-2xl border border-white/[0.09] bg-[#101A2C] p-4 shadow-[0_10px_30px_rgba(0,0,0,0.12)]"
+      >
+        <div className="flex gap-4">
+          {/* PHOTO */}
+          {hasValidPhoto ? (
+            <img
+              src={decodeURIComponent(student.student_photo)}
+              alt={student.student_name}
+              className="h-20 w-20 shrink-0 rounded-2xl border border-white/[0.09] object-cover"
+              onError={() =>
+                setBrokenImages((prev) => ({
+                  ...prev,
+                  [student.id]: true,
+                }))
+              }
+            />
+          ) : (
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-blue-400/15 bg-blue-500/10">
+              <span className="text-2xl font-semibold text-blue-300">
+                {getInitials(student.student_name)}
+              </span>
+            </div>
+          )}
+
+          {/* INFO */}
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-base font-semibold text-white">
+              {student.student_name}
+            </h3>
+
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full border border-blue-400/20 bg-blue-500/10 px-2 py-0.5 text-[11px] font-semibold text-blue-300">
+                <GraduationCap className="h-3 w-3" />
+                {student.class || "—"}
+              </span>
+
+              <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/20 bg-violet-500/10 px-2 py-0.5 text-[11px] font-semibold text-violet-300">
+                <BookOpen className="h-3 w-3" />
+                {student.batch || "—"}
+              </span>
+
+              {student.payment_status === "paid" ? (
+                <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                  PAID
+                </span>
+              ) : (
+                <span className="rounded-full border border-amber-400/15 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
+                  PENDING
+                </span>
+              )}
+            </div>
+
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-300">
+              <Phone className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+              <span className="truncate">{student.whatsapp || "N/A"}</span>
+            </p>
+
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+              <School className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+              <span className="truncate">{student.school || "N/A"}</span>
+            </p>
+          </div>
+        </div>
+
+        {/* PENDING: payment info + actions */}
+        {activeTab === "pending" && (
+          <>
+            <div className="mt-3 rounded-xl border border-white/[0.07] bg-[#0B1425] px-3 py-2 text-xs text-slate-300">
+              <span className="font-semibold text-slate-200">Payment: </span>
+              {student.payment_method === "bkash"
+                ? `bKash • ${student.bkash_number || "N/A"} • TrxID: ${
+                    student.transaction_id || "N/A"
+                  }`
+                : "Offline"}
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                onClick={() => markAsPaid(student.id)}
+                disabled={student.payment_status === "paid"}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/15 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {student.payment_status === "paid"
+                  ? "Payment Verified"
+                  : "Mark as Paid"}
+              </button>
+
+              <button
+                onClick={() => updateStatus(student.id, "approved")}
+                disabled={student.payment_status !== "paid"}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-400/20 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                Approve
+              </button>
+
+              <button
+                onClick={() => updateStatus(student.id, "rejected")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/20 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/20"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                Reject
+              </button>
+
+              <button
+                onClick={() => setSelectedStudent(student)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-400/20 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/20"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Details
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* APPROVED: student id + actions */}
+        {activeTab === "approved" && (
+          <>
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-400/15 bg-emerald-400/5 px-3 py-2 text-xs text-slate-300">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+              Student ID:
+              <b className="text-white">{student.student_id}</b>
+              <button
+                onClick={() =>
+                  copyToClipboard(student.student_id, `sid-${student.id}`)
+                }
+                aria-label="Copy Student ID"
+                className="text-slate-500 transition hover:text-blue-300"
+              >
+                {copiedField === `sid-${student.id}` ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                onClick={() => setSelectedStudent(student)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-400/20 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/20"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Details
+              </button>
+
+              <button
+                onClick={() => sendWhatsApp(student)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-400/20"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                WhatsApp
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openApprovedDelete(student)}
+                disabled={actionBusy}
+                className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-red-400/20 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* REJECTED: actions */}
+        {activeTab === "rejected" && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              onClick={() => setSelectedStudent(student)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-400/20 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/20"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              Details
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openRejectedAction("recover", student)}
+              disabled={actionBusy}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-400/20 disabled:opacity-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Recover
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openRejectedAction("delete", student)}
+              disabled={actionBusy}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/20 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/20 disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Permanently
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+
+
+
+
 
   return (
     <main className="min-h-screen bg-[#080D19] p-6 sm:p-8">
@@ -680,6 +977,67 @@ The Curious Classroom`;
           })}
         </div>
 
+
+
+        {/* SEARCH + CLASS FILTER */}
+        <div className="mb-6 space-y-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="নাম, Student ID, ফোন বা স্কুল দিয়ে খোঁজো..."
+              className="w-full rounded-xl border border-white/[0.09] bg-[#101A2C] py-3 pl-11 pr-11 text-sm text-white outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-400"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setClassFilter("all")}
+              className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                effectiveClassFilter === "all"
+                  ? "border-blue-400/40 bg-blue-500/20 text-blue-200"
+                  : "border-white/[0.09] bg-[#101A2C] text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              All ({searchedStudents.length})
+            </button>
+
+            {classOptions.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setClassFilter(c)}
+                className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                  effectiveClassFilter === c
+                    ? "border-blue-400/40 bg-blue-500/20 text-blue-200"
+                    : "border-white/[0.09] bg-[#101A2C] text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {c} ({classCounts[c] || 0})
+              </button>
+            ))}
+          </div>
+        </div>
+
+
+
+
+
+
+
         {/* ADMISSION ACTION NOTIFICATION */}
         {actionNotice && (
           <div
@@ -726,7 +1084,10 @@ The Curious Classroom`;
           </div>
         )}
 
-        {loading ? (
+
+
+
+               {loading ? (
           <div className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-white/[0.09] bg-[#101A2C] p-16">
             <LoaderCircle className="h-7 w-7 animate-spin text-blue-400" />
             <p className="text-sm text-slate-400">Loading...</p>
@@ -736,295 +1097,63 @@ The Curious Classroom`;
             <Users className="mx-auto h-10 w-10 text-slate-600" />
             <p className="mt-4 text-sm text-slate-400">No Student Found</p>
           </div>
-        ) : (
-          <div className="space-y-6">
-            {filteredStudents.map((student) => {
-              const hasValidPhoto =
-                student.student_photo && !brokenImages[student.id];
-              const isPasswordVisible = revealedPasswords[student.id];
-
-              return (
-                <div
-                  key={student.id}
-                  className="card-lift rounded-3xl border border-white/[0.09] bg-[#101A2C] shadow-[0_16px_50px_rgba(0,0,0,0.12)] p-6"
-                >
-                  <div className="flex flex-col gap-6 md:flex-row">
-                    {/* INFORMATION LEFT */}
-                    <div className="flex-1">
-                      <h2 className="text-xl font-semibold text-white">
-                        {student.student_name}
-                      </h2>
-
-                      <div className="mt-4 space-y-2 text-sm text-slate-300">
-                        <p className="flex items-center gap-2">
-                          <GraduationCap className="h-4 w-4 text-blue-300" />
-                          Class: <b className="text-white">{student.class}</b>
-                        </p>
-                        <p className="flex items-center gap-2">
-                          <BookOpen className="h-4 w-4 text-violet-300" />
-                          Batch: <b className="text-white">{student.batch}</b>
-                        </p>
-                        <p className="flex items-center gap-2">
-                          <Users className="h-4 w-4 text-slate-400" />
-                          Guardian: {student.guardian_name}
-                        </p>
-                        <p className="flex items-center gap-2">
-                          <Phone className="h-4 w-4 text-slate-400" />
-                          WhatsApp: {student.whatsapp}
-                        </p>
-                        <p className="flex items-center gap-2">
-                          <School className="h-4 w-4 text-slate-400" />
-                          School: {student.school}
-                        </p>
-                      </div>
-
-                      <div className="my-5 border-t border-white/[0.07]" />
-
-                      <h3 className="flex items-center gap-2 text-sm font-semibold text-blue-300">
-                        <CreditCard className="h-4 w-4" />
-                        Payment Information
-                      </h3>
-
-                      <div className="mt-3 space-y-2 text-sm text-slate-300">
-                        <p>
-                          Method:{" "}
-                          <b className="text-white">
-                            {student.payment_method === "bkash"
-                              ? "bKash"
-                              : "Offline"}
-                          </b>
-                        </p>
-
-                        <p className="flex items-center gap-2">
-                          Status:
-                          {student.payment_status === "paid" ? (
-                            <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-0.5 text-xs font-semibold text-emerald-300">
-                              PAID
-                            </span>
-                          ) : (
-                            <span className="rounded-full border border-amber-400/15 bg-amber-500/10 px-3 py-0.5 text-xs font-semibold text-amber-300">
-                              PENDING
-                            </span>
-                          )}
-                        </p>
-
-                        {student.payment_method === "bkash" && (
-                          <>
-                            <p>
-                              bKash Number:{" "}
-                              <span className="text-white">
-                                {student.bkash_number}
-                              </span>
-                            </p>
-                            <p>
-                              Transaction ID:{" "}
-                              <span className="text-white">
-                                {student.transaction_id}
-                              </span>
-                            </p>
-                          </>
-                        )}
-                      </div>
+        ) : effectiveClassFilter === "all" ? (
+          /* ALL: grouped by class, collapsible */
+          <div className="space-y-5">
+            {groupedStudents.map((group) => (
+              <details
+                key={group.className}
+                open
+                className="group rounded-3xl border border-white/[0.09] bg-[#0B1425]/60"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-3xl px-5 py-4 [&::-webkit-details-marker]:hidden">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-400/20 bg-blue-500/10">
+                      <GraduationCap className="h-5 w-5 text-blue-300" />
                     </div>
-
-                    {/* PHOTO RIGHT */}
-                    <div className="flex justify-center md:w-56">
-                      {hasValidPhoto ? (
-                        <img
-                          src={decodeURIComponent(student.student_photo)}
-                          alt={student.student_name}
-                          className="h-52 w-52 rounded-3xl border-2 border-white/[0.09] object-cover"
-                          onError={() =>
-                            setBrokenImages((prev) => ({
-                              ...prev,
-                              [student.id]: true,
-                            }))
-                          }
-                        />
-                      ) : (
-                        <div className="flex h-52 w-52 items-center justify-center rounded-3xl border border-blue-400/15 bg-blue-500/10">
-                          <span className="text-4xl font-semibold text-blue-300">
-                            {getInitials(student.student_name)}
-                          </span>
-                        </div>
-                      )}
+                    <div>
+                      <p className="text-lg font-semibold text-white">
+                        {group.className}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {group.list.length} জন
+                      </p>
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => setSelectedStudent(student)}
-                    className="mt-5 inline-flex items-center gap-2 rounded-xl border border-blue-400/20 bg-blue-500/10 px-5 py-3 text-sm font-semibold text-blue-300 transition hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080D19]"
-                  >
-                    <Eye className="h-4 w-4" />
-                    View Full Details
-                  </button>
+                  <ChevronDown className="h-5 w-5 text-slate-400 transition-transform group-open:rotate-180" />
+                </summary>
 
-                  {/* ======================
-                      ACTION BUTTONS (PENDING)
-                  ====================== */}
-                  {activeTab === "pending" && (
-                    <div className="mt-6 flex flex-wrap gap-3">
-                      <button
-                        onClick={() => markAsPaid(student.id)}
-                        disabled={student.payment_status === "paid"}
-                        className="inline-flex items-center gap-2 rounded-xl border border-amber-400/15 bg-amber-500/10 px-5 py-3 text-sm font-semibold text-amber-300 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        {student.payment_status === "paid"
-                          ? "Payment Verified"
-                          : "Mark as Paid"}
-                      </button>
-
-                      <button
-                        onClick={() => updateStatus(student.id, "approved")}
-                        disabled={student.payment_status !== "paid"}
-                        className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-5 py-3 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-400/20 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <UserCheck className="h-4 w-4" />
-                        Approve
-                      </button>
-
-                      <button
-                        onClick={() => updateStatus(student.id, "rejected")}
-                        className="inline-flex items-center gap-2 rounded-xl border border-red-400/20 bg-red-500/10 px-5 py-3 text-sm font-semibold text-red-300 transition hover:bg-red-500/20"
-                      >
-                        <XCircle className="h-4 w-4" />
-                        Reject
-                      </button>
-                    </div>
-                  )}
-
-                  {/* APPROVED INFO BOX */}
-                  {activeTab === "approved" && (
-                    <div className="mt-5 rounded-2xl border border-emerald-400/15 bg-emerald-400/5 p-5">
-                      <h3 className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
-                        <CheckCircle2 className="h-4 w-4" />
-                        Student Approved
-                      </h3>
-
-                      <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
-                        Student ID:{" "}
-                        <b className="text-white">{student.student_id}</b>
-                        <button
-                          onClick={() =>
-                            copyToClipboard(
-                              student.student_id,
-                              `sid-${student.id}`
-                            )
-                          }
-                          className="text-slate-500 transition hover:text-blue-300"
-                        >
-                          {copiedField === `sid-${student.id}` ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </div>
-
-                      <div className="mt-2 flex items-center gap-2 text-sm text-slate-300">
-                        Password:{" "}
-                        <b className="text-white">
-                          {isPasswordVisible
-                            ? student.password
-                            : "••••••••"}
-                        </b>
-                        <button
-                          onClick={() =>
-                            togglePasswordVisibility(student.id)
-                          }
-                          className="text-slate-500 transition hover:text-blue-300"
-                        >
-                          {isPasswordVisible ? (
-                            <EyeOff className="h-3.5 w-3.5" />
-                          ) : (
-                            <Eye className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                        <button
-                          onClick={() =>
-                            copyToClipboard(
-                              student.password,
-                              `pwd-${student.id}`
-                            )
-                          }
-                          className="text-slate-500 transition hover:text-blue-300"
-                        >
-                          {copiedField === `pwd-${student.id}` ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </div>
-
-                      <p className="mt-2 text-sm text-slate-300">
-                        Login Status:{" "}
-                        <span className="font-semibold text-emerald-300">
-                          Active
-                        </span>
-                      </p>
-
-                      <button
-                        onClick={() => sendWhatsApp(student)}
-                        className="mt-4 inline-flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-5 py-2.5 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-400/20"
-                      >
-                        <MessageCircle className="h-4 w-4" />
-                        Send Login Info WhatsApp
-                      </button>
-                    </div>
-                  )}
-
-                  {/* APPROVED STUDENT DELETE BUTTON */}
-                  {activeTab === "approved" && (
-                    <div className="mt-4 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => openApprovedDelete(student)}
-                        disabled={actionBusy}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-400/20 bg-red-500/10 px-5 py-3 text-sm font-semibold text-red-300 transition hover:border-red-400/40 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        Delete Student
-                      </button>
-                    </div>
-                  )}
-
-                  {/* REJECTED ACTIONS */}
-                  {activeTab === "rejected" && (
-                    <div className="mt-5 rounded-2xl border border-red-400/15 bg-red-500/5 p-5">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-red-300">
-                        <XCircle className="h-4 w-4" />
-                        Admission Rejected
-                      </div>
-
-                      <div className="mt-4 flex flex-col gap-3 border-t border-red-400/10 pt-4 sm:flex-row">
-                        <button
-                          type="button"
-                          onClick={() => openRejectedAction("recover", student)}
-                          disabled={actionBusy}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-6 py-3 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-400/20 disabled:opacity-50"
-                        >
-                          <RotateCcw className="h-4 w-4" />
-                          Recover Admission
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => openRejectedAction("delete", student)}
-                          disabled={actionBusy}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.09] bg-[#0B1425] px-6 py-3 text-sm font-semibold text-red-300 transition hover:bg-red-500/10 disabled:opacity-50"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                          Delete Permanently
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                <div className="grid gap-4 px-5 pb-5 md:grid-cols-2">
+                  {group.list.map((student) => renderCard(student))}
                 </div>
-              );
-            })}
+              </details>
+            ))}
+          </div>
+        ) : (
+          /* SINGLE CLASS: plain grid */
+          <div>
+            <p className="mb-4 text-sm text-slate-400">
+              {effectiveClassFilter} • মোট{" "}
+              <b className="text-white">{filteredStudents.length}</b> জন
+            </p>
+            <div className="grid gap-4 md:grid-cols-2">
+              {filteredStudents.map((student) => renderCard(student))}
+            </div>
           </div>
         )}
+
+
+
+
+
+
+
+
+
+
+
+
       </div>
 
       {/* ==============================

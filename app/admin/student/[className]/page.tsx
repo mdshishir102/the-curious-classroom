@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+
+
 import {
   ArrowLeft,
   Search,
@@ -16,7 +18,13 @@ import {
   MessageCircle,
   ArrowUpDown,
   Sparkles,
-} from "lucide-react";
+  UserX,
+  Lock,
+} from "lucide-react"; 
+
+
+
+
 
 type SortOption = "newest" | "oldest" | "name-asc" | "name-desc";
 
@@ -34,7 +42,12 @@ export default function ClassStudentPage() {
   async function loadStudents() {
     const { data, error } = await supabase
       .from("students")
-      .select(
+     
+     
+     
+     
+     
+           .select(
         `
   id,
   student_name,
@@ -43,12 +56,21 @@ export default function ClassStudentPage() {
   batch,
   whatsapp,
   student_photo,
-  created_at
+  created_at,
+  login_enabled,
+  is_locked,
+  device_locked
 `
       )
       .eq("class", className)
       .eq("status", "approved")
+      .eq("enrollment_status", "active")
       .order("created_at", { ascending: false });
+
+
+
+
+
 
     if (error) {
       alert(error.message);
@@ -207,11 +229,28 @@ export default function ClassStudentPage() {
           {filteredStudents.map((student, index) => {
             const style = avatarColorStyles[index % avatarColorStyles.length];
             const hasValidPhoto =
-              student.student_photo?.trim() && !brokenImages[student.id];
-            const idFieldKey = `id-${student.id}`;
+          
+          
+          
+            student.student_photo?.trim() && !brokenImages[student.id];
+          
+          
+          
+          
+          
+         
+                        const idFieldKey = `id-${student.id}`;
             const phoneFieldKey = `phone-${student.id}`;
+            const isDisabled = student.login_enabled === false;
+            const isLocked =
+              student.is_locked === true || student.device_locked === true;
 
             return (
+            
+            
+            
+            
+            
               <div
                 key={student.id}
                 className="card-lift relative rounded-3xl border border-white/[0.09] bg-[#101A2C] shadow-[0_16px_50px_rgba(0,0,0,0.12)] p-6"
@@ -246,13 +285,41 @@ export default function ClassStudentPage() {
                     </div>
                   )}
 
-                  <div className="min-w-0 flex-1">
+
+
+
+
+                                    <div className="min-w-0 flex-1">
                     <h2 className="text-lg font-semibold text-white truncate">
                       {student.student_name}
                     </h2>
 
+                    {(isDisabled || isLocked) && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {isDisabled && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/25 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-300">
+                            <UserX className="h-3 w-3" />
+                            Disabled
+                          </span>
+                        )}
+                        {isLocked && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                            <Lock className="h-3 w-3" />
+                            Locked
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-400">
                       <Hash className="h-3 w-3 text-slate-500 shrink-0" />
+
+
+
+
+
+
+
                       <span>
                         ID:{" "}
                         <span className="font-semibold text-slate-300">

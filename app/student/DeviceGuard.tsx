@@ -6,12 +6,46 @@ import { supabase } from "@/lib/supabase";
 import { getDeviceId } from "@/lib/device";
 
 const LOGIN_PATH = "/student/login";
+const COMPLETE_PATH = "/student/course-complete";
+
 
 export default function DeviceGuard() {
   const pathname = usePathname();
 
   useEffect(() => {
     let cancelled = false;
+
+
+
+    async function checkEnrollment(token: string) {
+      if (pathname === COMPLETE_PATH) return;
+
+      try {
+        const res = await fetch("/api/student/enrollment", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        const result = await res.json().catch(() => ({}));
+
+        if (cancelled) return;
+
+        if (
+          res.ok &&
+          result.success === true &&
+          result.status === "passed_out"
+        ) {
+          window.location.href = COMPLETE_PATH;
+        }
+      } catch {
+        // Internet problem hole kichu korbo na
+      }
+    }
+
+
+
+
+
 
     async function check() {
       try {
@@ -46,10 +80,10 @@ export default function DeviceGuard() {
         if (cancelled) return;
 
       
-        if (result.status === "ok") {
+             if (result.status === "ok") {
+          await checkEnrollment(token);
           return;
         }
-
 
 
 

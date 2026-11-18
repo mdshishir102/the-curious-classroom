@@ -239,20 +239,35 @@ async function getDashboardStats(): Promise<DashboardStats> {
     pendingStudents,
     totalResults,
   ] = await Promise.all([
-    supabase
-      .from("students")
-      .select("*", {
-        count: "exact",
-        head: true,
-      }),
 
-    supabase
-      .from("students")
-      .select("*", {
-        count: "exact",
-        head: true,
-      })
-      .eq("status", "approved"),
+
+
+
+supabase
+  .from("students")
+  .select("*", {
+    count: "exact",
+    head: true,
+  })
+  .eq("enrollment_status", "active"),
+
+
+
+
+  supabase
+  .from("students")
+  .select("*", {
+    count: "exact",
+    head: true,
+  })
+  .eq("status", "approved")
+  .eq("enrollment_status", "active"),
+
+
+
+
+
+
 
     supabase
       .from("students")
