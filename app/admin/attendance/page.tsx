@@ -12,6 +12,12 @@ import {
   LayoutGrid,
 } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+
+
+
 function timeToMinutes(time: string) {
   if (!time) return 0;
   const [h, m] = time.split(":").map(Number);
