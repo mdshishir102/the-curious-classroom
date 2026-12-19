@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { createReceiptPdf } from "@/lib/receiptPdf";
 
 
 import {
@@ -535,6 +536,11 @@ export default function StudentDashboard() {
 
   // ---------- Receipt PDF ----------
   async function downloadReceipt(payment: Payment) {
+    if (!student) {
+      setError("Student information not found.");
+      return;
+    }
+
     const receiptId = String(payment.receipt_id ?? "").trim();
 
     if (!receiptId) {
@@ -553,70 +559,7 @@ export default function StudentDashboard() {
       setError("");
       setDownloadingReceiptId(receiptId);
 
-      const [{ default: jsPDF }, { default: QRCode }] = await Promise.all([
-        import("jspdf"),
-        import("qrcode"),
-      ]);
-
-      const doc = new jsPDF();
-
-      const verifyUrl = `https://thecuriousclassroom.vercel.app/student/verify?receipt=${encodeURIComponent(receiptId)}`;
-      const qrImage = await QRCode.toDataURL(verifyUrl, { width: 300, margin: 2 });
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(22);
-      doc.setTextColor(25, 92, 245);
-      doc.text("The Curious Classroom", 20, 25);
-
-      doc.setFontSize(13);
-      doc.setTextColor(55, 65, 81);
-      doc.text("OFFICIAL DIGITAL PAYMENT RECEIPT", 20, 40);
-
-      doc.setDrawColor(220, 225, 235);
-      doc.line(20, 47, 190, 47);
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(11);
-      doc.setTextColor(40, 50, 65);
-      doc.text(`Receipt ID: ${receiptId}`, 20, 60);
-      doc.text(
-        `Generated: ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Dhaka" })}`,
-        20,
-        70
-      );
-
-      doc.setFont("helvetica", "bold");
-      doc.text("STUDENT INFORMATION", 20, 85);
-
-      doc.setFont("helvetica", "normal");
-      doc.text(`Student Name: ${payment.student_name || student?.student_name || "N/A"}`, 20, 96);
-      doc.text(`Student ID: ${payment.student_id || student?.student_id || "N/A"}`, 20, 106);
-      doc.text(`Class: ${payment.class || student?.class || "N/A"}`, 20, 116);
-      doc.text(`Batch: ${payment.batch || student?.batch || "N/A"}`, 20, 126);
-
-      doc.setFont("helvetica", "bold");
-      doc.text("PAYMENT INFORMATION", 20, 143);
-
-      doc.setFont("helvetica", "normal");
-      doc.text(`Month: ${payment.month} ${payment.year}`, 20, 154);
-      doc.text(`Amount: BDT ${payment.amount ?? "N/A"}`, 20, 164);
-      doc.text(`Payment Method: ${payment.payment_method || "N/A"}`, 20, 174);
-      doc.text(`Transaction ID: ${payment.transaction_id || "N/A"}`, 20, 184);
-
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(20, 150, 95);
-      doc.text("Payment Status: PAID", 20, 195);
-
-      doc.setTextColor(40, 50, 65);
-      doc.setFontSize(10);
-      doc.text("Scan To Verify Receipt", 20, 209);
-      doc.addImage(qrImage, "PNG", 20, 214, 43, 43);
-
-      doc.setFontSize(8);
-      doc.text(doc.splitTextToSize(verifyUrl, 165), 20, 268);
-
-      const safeReceiptId = receiptId.replace(/[^a-zA-Z0-9_-]/g, "_");
-      doc.save(`TCCS_Receipt_${safeReceiptId}.pdf`);
+      await createReceiptPdf({ student, payment, receiptId });
     } catch (err) {
       console.error("Receipt download error:", err);
       setError("Receipt PDF তৈরি করা যায়নি। আবার চেষ্টা করুন।");
@@ -624,6 +567,8 @@ export default function StudentDashboard() {
       setDownloadingReceiptId(null);
     }
   }
+  
+  
 
   // ===================== LOADING / FALLBACK =====================
 

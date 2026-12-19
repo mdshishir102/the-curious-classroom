@@ -752,9 +752,31 @@ async function downloadReceipt(payment: Payment) {
     // =====================================
     // QR CODE VERIFICATION
     // =====================================
+    // ---------- সার্ভার থেকে টোকেন আনা ----------
+    const tokenResponse = await fetch("/api/receipt-token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        receipt: receiptId,
+        studentId: student.id,
+      }),
+      cache: "no-store",
+    });
+
+    const tokenResult = await tokenResponse.json().catch(() => null);
+
+    if (
+      !tokenResponse.ok ||
+      !tokenResult?.success ||
+      !tokenResult?.token
+    ) {
+      throw new Error("Receipt verification token could not be created.");
+    }
 
     const verifyUrl =
-      `${paymentConfig.receiptVerifyBaseUrl}?receipt=${encodeURIComponent(receiptId)}`;
+      `${paymentConfig.receiptVerifyBaseUrl}` +
+      `?receipt=${encodeURIComponent(receiptId)}` +
+      `&token=${encodeURIComponent(tokenResult.token)}`;
 
     const qrImage = await QRCode.toDataURL(
       verifyUrl,
